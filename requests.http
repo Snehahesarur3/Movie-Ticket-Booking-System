@@ -1,0 +1,30 @@
+### Movie Ticket Booking System: http://localhost:8085
+@base = http://localhost:8085
+@holder = 11111111-2222-3333-4444-555555555555
+
+### Movies with upcoming shows (copy a show "id")
+GET {{base}}/api/movies
+
+### Seat map for show 1 (copy some seat "id"s)
+GET {{base}}/api/shows/1?holderId={{holder}}
+
+### Hold two seats
+POST {{base}}/api/shows/1/holds
+Content-Type: application/json
+
+{"holderId": "{{holder}}", "seatIds": [1, 2]}
+
+### Another buyer tries the same seat: 409 Conflict
+POST {{base}}/api/shows/1/holds
+Content-Type: application/json
+
+{"holderId": "99999999-8888-7777-6666-555555555555", "seatIds": [2]}
+
+### Book the held seats
+POST {{base}}/api/bookings
+Content-Type: application/json
+
+{"showId": 1, "holderId": "{{holder}}", "seatIds": [1, 2], "customerName": "Test User", "customerEmail": "test@example.com"}
+
+### Look up a booking (use the reference from the response)
+GET {{base}}/api/bookings/MTXXXXXXXX

@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShowTime · Book movie tickets</title>
+<style>
+  :root {
+    --bg: #0e1014; --panel: #171a21; --panel-2: #1e222b; --line: #2a2f3a; --text: #eef0f4; --muted: #9aa1ad;
+    --accent: #f0544f; --accent-dark: #d6413c; --mine: #2fbf71; --premium: #e2b04a; --held: #4a505c; --booked: #2b2f37;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 14.5px; }
+  button { font: inherit; cursor: pointer; color: inherit; }
+  input { font: inherit; }
+  header { position: sticky; top: 0; z-index: 20; background: rgba(14,16,20,.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  .bar { max-width: 1180px; margin: 0 auto; padding: 14px 24px; display: flex; align-items: center; gap: 16px; }
+  .logo { font-weight: 800; font-size: 20px; letter-spacing: -.3px; cursor: pointer; }
+  .logo span { color: var(--accent); }
+  .city { color: var(--muted); font-size: 13px; border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; }
+  .live { margin-left: auto; display: flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--muted); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #666; }
+  .dot.on { background: var(--mine); box-shadow: 0 0 0 4px rgba(47,191,113,.18); }
+  main { max-width: 1180px; margin: 0 auto; padding: 24px 24px 120px; }
+  .btn { border: 1px solid var(--line); background: var(--panel-2); border-radius: 9px; padding: 9px 14px; font-weight: 600; }
+  .btn:hover:not(:disabled) { border-color: #3a4150; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover:not(:disabled) { background: var(--accent-dark); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .muted { color: var(--muted); }
+
+  /* ---------- home */
+  .dates { display: flex; gap: 8px; margin: 4px 0 20px; flex-wrap: wrap; }
+  .date { border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 8px 14px; text-align: center; min-width: 84px; }
+  .date b { display: block; font-size: 15px; }
+  .date small { color: var(--muted); font-size: 12px; }
+  .date.active { background: var(--accent); border-color: var(--accent); }
+  .date.active small { color: #ffe3e2; }
+  .movies { display: grid; gap: 16px; }
+  .movie { display: grid; grid-template-columns: 150px 1fr; gap: 20px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+  @media (max-width: 640px) { .movie { grid-template-columns: 1fr; } }
+  .poster { border-radius: 10px; min-height: 200px; padding: 14px; display: flex; flex-direction: column; justify-content: flex-end;
+            font-weight: 800; font-size: 20px; line-height: 1.15; letter-spacing: -.3px; position: relative; overflow: hidden; }
+  .poster::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 30%, rgba(0,0,0,.55)); }
+  .poster span { position: relative; z-index: 1; }
+  .meta { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 8px; }
+  .tag { font-size: 12px; border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; color: var(--muted); }
+  .movie h2 { margin: 0; font-size: 20px; }
+  .movie p { margin: 0 0 12px; color: var(--muted); line-height: 1.45; }
+  .venue { margin-top: 10px; }
+  .venue .name { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .times { display: flex; gap: 8px; flex-wrap: wrap; }
+  .time { border: 1px solid #2f6f4f; color: #7ee2a8; background: rgba(47,191,113,.06); border-radius: 8px; padding: 7px 12px; font-weight: 600; font-size: 13.5px; }
+  .time:hover { background: rgba(47,191,113,.14); }
+  .empty { text-align: center; color: var(--muted); padding: 50px 0; }
+  .recent { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 18px; font-size: 13px; }
+  .recent a { color: var(--text); text-decoration: none; border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; background: var(--panel); }
+
+  /* ---------- seat map */
+  .show-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+  .show-head h2 { margin: 0 0 4px; font-size: 22px; }
+  .back { border: 0; background: transparent; color: var(--muted); padding: 0; margin-bottom: 12px; }
+  .stage { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 26px 18px 22px; overflow-x: auto; }
+  .seatmap { display: grid; gap: 8px; justify-content: center; min-width: max-content; margin: 0 auto; }
+  .row { display: flex; align-items: center; gap: 6px; }
+  .row .label { width: 22px; color: var(--muted); font-size: 12px; text-align: center; }
+  .aisle { width: 18px; }
+  .seat { width: 30px; height: 28px; border-radius: 7px 7px 5px 5px; border: 1.5px solid #3d8a63; background: transparent; font-size: 11px; color: #9be3bb; padding: 0; }
+  .seat.premium { border-color: var(--premium); color: #f3d38c; }
+  .seat:hover:not(:disabled) { background: rgba(47,191,113,.15); }
+  .seat.premium:hover:not(:disabled) { background: rgba(226,176,74,.15); }
+  .seat.mine { background: var(--mine); border-color: var(--mine); color: #04140b; font-weight: 700; }
+  .seat.held { background: var(--held); border-color: var(--held); color: #c5cad3; cursor: not-allowed; }
+  .seat.booked { background: var(--booked); border-color: var(--booked); color: #555b66; cursor: not-allowed; }
+  .seat.flash { animation: flash .9s ease 2; }
+  @keyframes flash { 50% { box-shadow: 0 0 0 4px rgba(240,84,79,.55); } }
+  .section-label { text-align: center; color: var(--muted); font-size: 12px; letter-spacing: .6px; margin: 10px 0 2px; }
+  .screen { margin: 26px auto 0; width: min(560px, 90%); height: 34px; border-top: 3px solid #8fa3c7; border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+            text-align: center; color: var(--muted); font-size: 11.5px; letter-spacing: 2px; padding-top: 10px;
+            box-shadow: 0 -12px 30px -12px rgba(143,163,199,.45); }
+  .legend { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; margin-top: 18px; font-size: 12.5px; color: var(--muted); }
+  .legend i { display: inline-block; width: 14px; height: 13px; border-radius: 4px 4px 3px 3px; vertical-align: -2px; margin-right: 6px; border: 1.5px solid #3d8a63; }
+  .legend .p { border-color: var(--premium); }
+  .legend .m { background: var(--mine); border-color: var(--mine); }
+  .legend .h { background: var(--held); border-color: var(--held); }
+  .legend .b { background: var(--booked); border-color: var(--booked); }
+  .tip { text-align: center; font-size: 12.5px; color: var(--muted); margin-top: 12px; }
+
+  .checkout-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; background: #12151b; border-top: 1px solid var(--line);
+                  transform: translateY(100%); transition: transform .2s; }
+  .checkout-bar.show { transform: none; }
+  .checkout-bar .bar { justify-content: space-between; }
+  .timer { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--premium); }
+  .timer.low { color: var(--accent); }
+
+  /* ---------- dialogs & ticket */
+  dialog { border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--text); width: min(420px, 92vw); padding: 22px; }
+  dialog::backdrop { background: rgba(0,0,0,.6); }
+  dialog h3 { margin: 0 0 6px; }
+  dialog label { display: grid; gap: 6px; font-size: 12.5px; color: var(--muted); margin-top: 12px; }
+  dialog input { padding: 10px 12px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); }
+  .summary { background: var(--panel-2); border-radius: 10px; padding: 12px 14px; margin-top: 12px; font-size: 13.5px; line-height: 1.6; }
+  .err { color: #ff8b87; min-height: 18px; font-size: 13px; margin-top: 10px; }
+  .actions { display: flex; gap: 8px; margin-top: 14px; }
+  .actions .btn { flex: 1; }
+
+  .ticket { max-width: 520px; margin: 10px auto; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+  .ticket .top { padding: 22px; }
+  .ticket .ok { color: var(--mine); font-weight: 700; font-size: 13px; letter-spacing: .5px; }
+  .ticket h2 { margin: 6px 0 4px; }
+  .ticket .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 16px; }
+  .ticket .grid small { display: block; color: var(--muted); font-size: 12px; margin-bottom: 2px; }
+  .ticket .stub { border-top: 2px dashed var(--line); padding: 18px 22px; display: flex; justify-content: space-between; align-items: center; }
+  .ref { font-family: ui-monospace, Consolas, monospace; font-size: 20px; letter-spacing: 2px; font-weight: 700; }
+
+  #toast { position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%) translateY(12px); opacity: 0; z-index: 60;
+           background: #f4f5f7; color: #111; padding: 10px 16px; border-radius: 9px; transition: all .2s; pointer-events: none; font-weight: 500; }
+  #toast.show { opacity: 1; transform: translateX(-50%); }
+  #toast.error { background: var(--accent); color: #fff; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="logo" id="logo">Show<span>Time</span></div>
+    <span class="city">Bengaluru</span>
+    <div class="live"><span class="dot" id="liveDot"></span><span id="liveText">Connecting…</span></div>
+  </div>
+</header>
+
+<main id="app"></main>
+
+<div class="checkout-bar" id="checkoutBar">
+  <div class="bar">
+    <div>
+      <div id="selSeats" style="font-weight:700"></div>
+      <div class="muted" style="font-size:13px">Seats held for <span class="timer" id="timer">5:00</span></div>
+    </div>
+    <button class="btn primary" id="proceed">Book</button>
+  </div>
+</div>
+
+<dialog id="checkoutDialog">
+  <h3>Confirm your booking</h3>
+  <div class="summary" id="checkoutSummary"></div>
+  <form id="checkoutForm">
+    <label>Full name <input id="c-name" required maxlength="120" autocomplete="name"></label>
+    <label>Email <input id="c-email" type="email" required maxlength="254" autocomplete="email"></label>
+    <div class="err" id="checkoutError"></div>
+    <div class="actions">
+      <button type="button" class="btn" id="checkoutCancel">Back</button>
+      <button type="submit" class="btn primary" id="checkoutSubmit">Confirm booking</button>
+    </div>
+    <p class="muted" style="font-size:12px;margin:12px 0 0">Payment is added in Phase 2 through your PayGate payment gateway.
+      For now, bookings are confirmed instantly.</p>
+  </form>
+</dialog>
+
+<div id="toast"></div>
+
+<script>
+(() => {
+  const $ = (s, el = document) => el.querySelector(s);
+  const app = $("#app");
+  const IST = "Asia/Kolkata";
+
+  // ---------- helpers
+  function el(tag, props = {}, ...children) {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+      if (v === undefined || v === null || v === false) continue;
+      if (k === "class") node.className = v;
+      else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+      else if (k === "style") node.style.cssText = v;
+      else node.setAttribute(k, v === true ? "" : v);
+    }
+    children.flat().forEach((c) => c != null && node.append(c instanceof Node ? c : document.createTextNode(String(c))));
+    return node;
+  }
+  const rupees = (v) => "₹" + Number(v).toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  const time = (iso) => new Date(iso).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true, timeZone: IST });
+  const dayKey = (iso) => new Date(iso).toLocaleDateString("en-CA", { timeZone: IST });
+  const fullDate = (iso) => new Date(iso).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: IST });
+
+  let toastTimer;
+  function toast(msg, isError = false) {
+    const t = $("#toast");
+    t.textContent = msg;
+    t.className = "show" + (isError ? " error" : "");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => (t.className = ""), 3200);
+  }
+
+  // One buyer identity per browser tab (sessionStorage), so two tabs behave like two different customers.
+  const holderId = (() => {
+    const make = () => (crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join(""));
+    try {
+      let id = sessionStorage.getItem("showtime.holder");
+      if (!id) { id = make(); sessionStorage.setItem("showtime.holder", id); }
+      return id;
+    } catch { return make(); }
+  })();
+
+  function recentBookings() {
+    try { return JSON.parse(localStorage.getItem("showtime.bookings")) || []; } catch { return []; }
+  }
+  function rememberBooking(ref) {
+    try { localStorage.setItem("showtime.bookings", JSON.stringify([ref, ...recentBookings().filter((r) => r !== ref)].slice(0, 6))); } catch { /* ignore */ }
+  }
+
+  async function api(method, path, body, opts = {}) {
+    let res;
+    try {
+      res = await fetch(path, { method, headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined, ...opts });
+    } catch {
+      throw new Error("Can't reach the server. Is the app running on :8085?");
+    }
+    if (res.status === 204) return null;
+    const text = await res.text();
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+    if (!res.ok) {
+      const err = new Error((data && data.detail) || `Request failed (${res.status})`);
+      err.status = res.status;
+      err.seatId = data && data.seatId;
+      throw err;
+    }
+    return data;
+  }
+
+  // ---------- minimal STOMP-over-WebSocket client (no library needed)
+  const live = (() => {
+    let ws, connected = false, retryTimer, nextId = 1;
+    const subs = new Map();
+    const reconnectListeners = new Set();
+    const frame = (cmd, headers, body = "") =>
+      cmd + "\n" + Object.entries(headers).map(([k, v]) => `${k}:${v}`).join("\n") + "\n\n" + body + "\0";
+    const sendSub = (id, dest) => connected && ws.send(frame("SUBSCRIBE", { id, destination: dest }));
+    function setStatus(on) {
+      $("#liveDot").classList.toggle("on", on);
+      $("#liveText").textContent = on ? "Live" : "Reconnecting…";
+    }
+    function connect() {
+      ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
+      ws.onopen = () => ws.send(frame("CONNECT", { "accept-version": "1.2", "heart-beat": "0,0", host: location.hostname }));
+      ws.onmessage = (e) => {
+        for (const raw of String(e.data).split("\0")) {
+          const f = raw.replace(/^[\r\n]+/, "");
+          if (!f) continue;
+          const split = f.indexOf("\n\n");
+          const head = split < 0 ? f : f.slice(0, split);
+          const body = split < 0 ? "" : f.slice(split + 2);
+          const [command, ...lines] = head.split("\n");
+          const headers = {};
+          lines.forEach((l) => { const i = l.indexOf(":"); if (i > 0) headers[l.slice(0, i)] = l.slice(i + 1); });
+          if (command === "CONNECTED") {
+            const wasReconnect = connected === false && ws._everConnected;
+            connected = true; ws._everConnected = true; setStatus(true);
+            subs.forEach((s, id) => sendSub(id, s.dest));
+            if (wasReconnect) reconnectListeners.forEach((fn) => fn());
+          } else if (command === "MESSAGE") {
+            const sub = subs.get(headers.subscription);
+            if (sub) { try { sub.callback(JSON.parse(body)); } catch { /* ignore bad frame */ } }
+          }
+        }
+      };
+      ws.onclose = () => {
+        const everConnected = ws._everConnected;
+        connected = false; setStatus(false);
+        clearTimeout(retryTimer);
+        retryTimer = setTimeout(() => { connect(); ws._everConnected = everConnected; }, 2000);
+      };
+    }
+    connect();
+    return {
+      subscribe(dest, callback) {
+        const id = "sub-" + nextId++;
+        subs.set(id, { dest, callback });
+        sendSub(id, dest);
+        return () => { subs.delete(id); if (connected) ws.send(frame("UNSUBSCRIBE", { id })); };
+      },
+      onReconnect(fn) { reconnectListeners.add(fn); return () => reconnectListeners.delete(fn); },
+    };
+  })();
+
+  // ---------- router
+  let cleanup = () => {};
+  function route() {
+    cleanup(); cleanup = () => {};
+    hideBar();
+    const hash = location.hash || "#/";
+    let m;
+    if ((m = hash.match(/^#\/show\/(\d+)/))) return renderShow(Number(m[1]));
+    if ((m = hash.match(/^#\/booking\/([A-Z0-9]+)/i))) return renderBooking(m[1]);
+    return renderHome();
+  }
+  window.addEventListener("hashchange", route);
+  $("#logo").addEventListener("click", () => (location.hash = "#/"));
+
+  // ---------- home: movies and show times
+  let selectedDay = null;
+  async function renderHome() {
+    app.replaceChildren(el("div", { class: "empty" }, "Loading movies…"));
+    let movies;
+    try { movies = await api("GET", "/api/movies"); }
+    catch (e) { app.replaceChildren(el("div", { class: "empty" }, e.message)); return; }
+    if (!movies.length) { app.replaceChildren(el("div", { class: "empty" }, "No upcoming shows right now.")); return; }
+
+    const days = [...new Set(movies.flatMap((m) => m.shows.map((s) => dayKey(s.startsAt))))].sort();
+    if (!days.includes(selectedDay)) selectedDay = days[0];
+    const todayKey = dayKey(new Date().toISOString());
+
+    const recent = recentBookings();
+    const draw = () => {
+      const list = movies
+        .map((m) => ({ ...m, shows: m.shows.filter((s) => dayKey(s.startsAt) === selectedDay) }))
+        .filter((m) => m.shows.length);
+      app.replaceChildren(
+        recent.length ? el("div", { class: "recent" }, el("span", { class: "muted" }, "Your bookings:"),
+          ...recent.map((r) => el("a", { href: "#/booking/" + r }, r))) : null,
+        el("div", { class: "dates" }, ...days.map((d) => {
+          const sample = movies.flatMap((m) => m.shows).find((s) => dayKey(s.startsAt) === d).startsAt;
+          const [weekday, dayMonth] = fullDate(sample).split(", ");      // e.g. "Wed", "23 Dec"
+          return el("button", { class: "date" + (d === selectedDay ? " active" : ""), onclick: () => { selectedDay = d; draw(); } },
+            el("b", {}, d === todayKey ? "Today" : weekday), el("small", {}, dayMonth || weekday));
+        })),
+        el("div", { class: "movies" }, ...(list.length ? list.map(movieCard) : [el("div", { class: "empty" }, "No shows on this day.")])));
+    };
+    draw();
+  }
+
+  function movieCard(m) {
+    const byVenue = new Map();
+    m.shows.forEach((s) => {
+      const key = `${s.theatreName} · ${s.screenName}`;
+      if (!byVenue.has(key)) byVenue.set(key, []);
+      byVenue.get(key).push(s);
+    });
+    return el("article", { class: "movie" },
+      el("div", { class: "poster", style: `background:linear-gradient(150deg, ${m.accentColor}, #11141a)` }, el("span", {}, m.title)),
+      el("div", {},
+        el("h2", {}, m.title),
+        el("div", { class: "meta" },
+          el("span", { class: "tag" }, m.certificate), el("span", { class: "tag" }, m.language),
+          el("span", { class: "tag" }, m.genre), el("span", { class: "tag" }, `${Math.floor(m.durationMin / 60)}h ${m.durationMin % 60}m`)),
+        el("p", {}, m.description),
+        ...[...byVenue.entries()].map(([venue, shows]) =>
+          el("div", { class: "venue" },
+            el("div", { class: "name" }, venue + ` · from ${rupees(shows[0].fromPrice)}`),
+            el("div", { class: "times" }, ...shows.map((s) =>
+              el("button", { class: "time", onclick: () => (location.hash = "#/show/" + s.id) }, time(s.startsAt))))))));
+  }
+
+  // ---------- seat map
+  async function renderShow(showId) {
+    app.replaceChildren(el("div", { class: "empty" }, "Loading seats…"));
+    let show;
+    const seatsById = new Map();
+    let myTag = null;
+    let expiresAt = null;
+    let timerId = null;
+    let unsubscribe = () => {};
+    let offReconnect = () => {};
+
+    const load = async () => {
+      show = await api("GET", `/api/shows/${showId}?holderId=${encodeURIComponent(holderId)}`);
+      myTag = show.myHolderTag;
+      expiresAt = show.myHoldExpiresAt ? new Date(show.myHoldExpiresAt) : null;
+      seatsById.clear();
+      show.rows.forEach((r) => r.seats.forEach((s) => seatsById.set(s.id, s)));
+    };
+
+    try { await load(); }
+    catch (e) { app.replaceChildren(el("div", { class: "empty" }, e.message)); return; }
+
+    const mine = () => [...seatsById.values()].filter((s) => s.mine);
+    const seatButtons = new Map();
+
+    function paintSeat(s) {
+      const b = seatButtons.get(s.id);
+      if (!b) return;
+      b.className = "seat" + (s.type === "PREMIUM" ? " premium" : "") +
+        (s.mine ? " mine" : s.status === "HELD" ? " held" : s.status === "BOOKED" ? " booked" : "");
+      b.disabled = !s.mine && s.status !== "AVAILABLE";
+      b.title = `${s.label} · ${s.type === "PREMIUM" ? "Premium" : "Regular"} · ${rupees(s.price)}` +
+        (s.status === "BOOKED" ? " · sold" : s.status === "HELD" && !s.mine ? " · being booked by someone" : "");
+    }
+
+    function updateBar() {
+      const sel = mine().sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
+      if (!sel.length) { hideBar(); stopTimer(); return; }
+      const total = sel.reduce((n, s) => n + Number(s.price), 0);
+      $("#selSeats").textContent = `${sel.length} seat${sel.length > 1 ? "s" : ""}: ${sel.map((s) => s.label).join(", ")} · ${rupees(total)}`;
+      $("#proceed").textContent = `Book ${sel.length} ticket${sel.length > 1 ? "s" : ""} · ${rupees(total)}`;
+      $("#checkoutBar").classList.add("show");
+      startTimer();
+    }
+
+    function startTimer() {
+      if (timerId || !expiresAt) return;
+      const tick = () => {
+        const left = Math.max(0, expiresAt - Date.now());
+        const t = $("#timer");
+        t.textContent = `${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, "0")}`;
+        t.classList.toggle("low", left < 60000);
+        if (left <= 0) {
+          stopTimer();
+          mine().forEach((s) => { s.mine = false; s.status = "AVAILABLE"; paintSeat(s); });
+          expiresAt = null;
+          updateBar();
+          toast("Your seat hold expired. Please choose your seats again.", true);
+        }
+      };
+      tick();
+      timerId = setInterval(tick, 500);
+    }
+    function stopTimer() { clearInterval(timerId); timerId = null; }
+
+    async function toggle(s) {
+      if (s.mine) {
+        s.mine = false; s.status = "AVAILABLE"; paintSeat(s); updateBar();
+        try { await api("POST", `/api/shows/${showId}/holds/release`, { holderId, seatIds: [s.id] }); }
+        catch (e) { toast(e.message, true); }
+        if (!mine().length) expiresAt = null;
+        return;
+      }
+      if (s.status !== "AVAILABLE") return;
+      try {
+        const res = await api("POST", `/api/shows/${showId}/holds`, { holderId, seatIds: [s.id] });
+        myTag = res.holderTag;
+        expiresAt = new Date(res.expiresAt);
+        s.mine = true; s.status = "HELD";
+        paintSeat(s); updateBar();
+      } catch (e) {
+        toast(e.message, true);
+        if (e.status === 409 && e.seatId) {
+          const taken = seatsById.get(e.seatId);
+          if (taken && !/up to/.test(e.message)) {
+            taken.status = /booked/.test(e.message) ? "BOOKED" : "HELD"; taken.mine = false; paintSeat(taken);
+            const b = seatButtons.get(taken.id); b.classList.add("flash"); setTimeout(() => b.classList.remove("flash"), 1900);
+          }
+        }
+      }
+    }
+
+    // Live updates from other buyers
+    function onEvent(evt) {
+      for (const id of evt.seatIds) {
+        const s = seatsById.get(id);
+        if (!s) continue;
+        if (evt.type === "BOOKED") { s.status = "BOOKED"; s.mine = false; }
+        else if (evt.type === "HELD") { s.status = "HELD"; s.mine = Boolean(myTag && evt.holderTag === myTag); }
+        else if (evt.type === "RELEASED") {
+          if (s.status !== "BOOKED") { s.status = "AVAILABLE"; s.mine = false; }
+        }
+        paintSeat(s);
+      }
+      updateBar();
+    }
+
+    function draw() {
+      seatButtons.clear();
+      const rows = show.rows.map((r) => {
+        const seats = r.seats.map((s) => {
+          const b = el("button", { class: "seat", onclick: () => toggle(s), "aria-label": `Seat ${s.label}` }, s.number);
+          seatButtons.set(s.id, b);
+          return b;
+        });
+        const mid = Math.ceil(seats.length / 2);
+        return { label: r.label, premium: r.seats[0].type === "PREMIUM",
+          node: el("div", { class: "row" }, el("span", { class: "label" }, r.label), ...seats.slice(0, mid),
+            el("span", { class: "aisle" }), ...seats.slice(mid), el("span", { class: "label" }, r.label)) };
+      });
+      // Back (premium) rows first, nearest-to-screen rows last, like a real theatre
+      const ordered = rows.slice().reverse();
+      const premium = ordered.filter((r) => r.premium), regular = ordered.filter((r) => !r.premium);
+      app.replaceChildren(
+        el("button", { class: "back", onclick: () => (location.hash = "#/") }, "← All movies"),
+        el("div", { class: "show-head" },
+          el("div", {},
+            el("h2", {}, show.movieTitle),
+            el("div", { class: "muted" }, `${show.theatreName} · ${show.screenName} · ${fullDate(show.startsAt)}, ${time(show.startsAt)} · ${show.certificate} · ${show.language}`)),
+          el("div", { class: "muted", style: "text-align:right" }, el("div", {}, `Regular ${rupees(show.regularPrice)} · Premium ${rupees(show.premiumPrice)}`),
+            el("div", { id: "availability" }, `${show.availableCount} seats available`))),
+        el("div", { class: "stage" },
+          el("div", { class: "section-label" }, `PREMIUM · ${rupees(show.premiumPrice)}`),
+          el("div", { class: "seatmap" }, ...premium.map((r) => r.node)),
+          el("div", { class: "section-label", style: "margin-top:16px" }, `REGULAR · ${rupees(show.regularPrice)}`),
+          el("div", { class: "seatmap" }, ...regular.map((r) => r.node)),
+          el("div", { class: "screen" }, "SCREEN THIS WAY"),
+          el("div", { class: "legend" },
+            el("span", {}, el("i", {}), "Available"), el("span", {}, el("i", { class: "p" }), "Premium"),
+            el("span", {}, el("i", { class: "m" }), "Your seats"), el("span", {}, el("i", { class: "h" }), "Being booked"),
+            el("span", {}, el("i", { class: "b" }), "Sold")),
+          el("div", { class: "tip" }, "Tip: open this show in a second window (or a private window) to see seats change live.")));
+      seatsById.forEach(paintSeat);
+      updateBar();
+    }
+
+    draw();
+    unsubscribe = live.subscribe(`/topic/shows/${showId}`, onEvent);
+    offReconnect = live.onReconnect(async () => { try { await load(); draw(); } catch { /* keep current view */ } });
+
+    $("#proceed").onclick = () => openCheckout(show, mine());
+
+    const releaseMine = () => {
+      const ids = mine().map((s) => s.id);
+      if (ids.length) {
+        fetch(`/api/shows/${showId}/holds/release`, { method: "POST", keepalive: true,
+          headers: { "Content-Type": "application/json" }, body: JSON.stringify({ holderId, seatIds: ids }) }).catch(() => {});
+      }
+    };
+    window.addEventListener("pagehide", releaseMine);
+    cleanup = () => {
+      if (!bookingInProgress) releaseMine();
+      stopTimer(); unsubscribe(); offReconnect();
+      window.removeEventListener("pagehide", releaseMine);
+    };
+  }
+
+  function hideBar() { $("#checkoutBar").classList.remove("show"); }
+
+  // ---------- checkout
+  let bookingInProgress = false;
+  function openCheckout(show, selected) {
+    if (!selected.length) return;
+    const total = selected.reduce((n, s) => n + Number(s.price), 0);
+    $("#checkoutSummary").replaceChildren(
+      el("div", {}, el("b", {}, show.movieTitle)),
+      el("div", { class: "muted" }, `${show.theatreName} · ${show.screenName}`),
+      el("div", { class: "muted" }, `${fullDate(show.startsAt)}, ${time(show.startsAt)}`),
+      el("div", {}, `Seats: ${selected.map((s) => s.label).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).join(", ")}`),
+      el("div", {}, el("b", {}, `Total ${rupees(total)}`)));
+    $("#checkoutError").textContent = "";
+    $("#checkoutDialog").showModal();
+    $("#checkoutForm").onsubmit = async (e) => {
+      e.preventDefault();
+      $("#checkoutSubmit").disabled = true;
+      $("#checkoutError").textContent = "";
+      bookingInProgress = true;
+      try {
+        const booking = await api("POST", "/api/bookings", {
+          showId: show.showId, holderId, seatIds: selected.map((s) => s.id),
+          customerName: $("#c-name").value.trim(), customerEmail: $("#c-email").value.trim(),
+        });
+        rememberBooking(booking.reference);
+        $("#checkoutDialog").close();
+        location.hash = "#/booking/" + booking.reference;
+      } catch (err) {
+        $("#checkoutError").textContent = err.message;
+      } finally {
+        $("#checkoutSubmit").disabled = false;
+        setTimeout(() => (bookingInProgress = false), 0);
+      }
+    };
+  }
+  $("#checkoutCancel").addEventListener("click", () => $("#checkoutDialog").close());
+
+  // ---------- confirmation ticket
+  async function renderBooking(reference) {
+    app.replaceChildren(el("div", { class: "empty" }, "Loading your booking…"));
+    let b;
+    try { b = await api("GET", "/api/bookings/" + encodeURIComponent(reference)); }
+    catch (e) { app.replaceChildren(el("div", { class: "empty" }, e.message)); return; }
+    app.replaceChildren(
+      el("div", { class: "ticket" },
+        el("div", { class: "top" },
+          el("div", { class: "ok" }, "✓ BOOKING CONFIRMED"),
+          el("h2", {}, b.movieTitle),
+          el("div", { class: "muted" }, `${b.theatreName} · ${b.screenName}`),
+          el("div", { class: "grid" },
+            el("div", {}, el("small", {}, "Date"), fullDate(b.startsAt)),
+            el("div", {}, el("small", {}, "Time"), time(b.startsAt)),
+            el("div", {}, el("small", {}, `Seats (${b.seats.length})`), b.seats.join(", ")),
+            el("div", {}, el("small", {}, "Amount"), rupees(b.totalAmount)),
+            el("div", {}, el("small", {}, "Name"), b.customerName),
+            el("div", {}, el("small", {}, "Email"), b.customerEmail))),
+        el("div", { class: "stub" },
+          el("div", {}, el("small", { class: "muted" }, "Booking reference"), el("div", { class: "ref" }, b.reference)),
+          el("button", { class: "btn primary", onclick: () => (location.hash = "#/") }, "Book more"))));
+  }
+
+  route();
+})();
+</script>
+</body>
+</html>

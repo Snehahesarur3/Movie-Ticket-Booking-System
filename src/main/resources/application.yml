@@ -1,0 +1,31 @@
+server:
+  port: 8085            # 8080 = Payment-Gateway, 9000 = e-commerce gateway
+
+spring:
+  application:
+    name: movie-ticket-booking
+  datasource:
+    url: jdbc:postgresql://localhost:35432/ticketing
+    username: ticketing
+    password: ticketing
+  jpa:
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
+  data:
+    redis:
+      host: localhost
+      port: 6390
+
+app:
+  hold:
+    ttl-seconds: 300          # seats stay held for 5 minutes while the customer checks out
+    max-seats-per-customer: 6
+  shows:
+    days-ahead: 3             # shows are created automatically for today + the next 2 days
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
