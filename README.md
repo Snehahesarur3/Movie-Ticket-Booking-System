@@ -86,4 +86,8 @@ mvn -Pintegration test      # needs Docker running
 - [x] Phase 1: Redis seat holds, live WebSocket seat map, booking with DB safety net
 - [x] Phase 2: payments through PayGate (idempotent create + capture, signed webhooks, pending expiry)
 - [x] Phase 3: k6 load test, Testcontainers integration tests, Dockerfile
-- [ ] Next: Redis pub/sub so live updates work across several app instances, email tickets, refunds/cancellation
+
+## Future improvements
+- **Horizontal scaling:** relay seat updates through Redis pub/sub, so viewers on different app instances see the same live seat map.
+- **Cancellation and refunds:** cancel a confirmed booking, refund it through PayGate's refund API and release the seats.
+- **E-tickets by email:** send the ticket and QR code once the booking is confirmed.
