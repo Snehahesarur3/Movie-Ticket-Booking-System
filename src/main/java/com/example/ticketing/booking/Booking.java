@@ -11,13 +11,20 @@ import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.UUID;
 
 @Entity
 @Table(name = "bookings")
 public class Booking {
 
-    /** Phase 1 confirms immediately. Phase 2 adds PENDING_PAYMENT, paid through the Payment Gateway. */
-    public enum Status { CONFIRMED, CANCELLED }
+    /**
+     * PENDING_PAYMENT ──> CONFIRMED
+     *        │
+     *        ├──────────> PAYMENT_FAILED   (card declined, gateway error)
+     *        └──────────> EXPIRED          (no payment result in time)
+     * Seats are reserved in booked_seats while PENDING_PAYMENT, and released on FAILED / EXPIRED.
+     */
+    public enum Status { PENDING_PAYMENT, CONFIRMED, PAYMENT_FAILED, EXPIRED }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -37,7 +44,7 @@ public class Booking {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private Status status = Status.CONFIRMED;
+    private Status status = Status.PENDING_PAYMENT;
 
     @Column(name = "seat_count", nullable = false)
     private int seatCount;
@@ -45,8 +52,20 @@ public class Booking {
     @Column(name = "total_amount", nullable = false)
     private BigDecimal totalAmount;
 
+    @Column(name = "payment_id")
+    private UUID paymentId;
+
+    @Column(name = "payment_status")
+    private String paymentStatus;
+
+    @Column(name = "failure_reason")
+    private String failureReason;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
+
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt = Instant.now();
 
     protected Booking() {
         // for JPA
@@ -62,6 +81,39 @@ public class Booking {
         this.totalAmount = totalAmount;
     }
 
+    public boolean isPending() {
+        return status == Status.PENDING_PAYMENT;
+    }
+
+    public void recordPayment(UUID paymentId, String paymentStatus) {
+        this.paymentId = paymentId;
+        this.paymentStatus = paymentStatus;
+        touch();
+    }
+
+    public void confirm(String paymentStatus) {
+        this.status = Status.CONFIRMED;
+        this.paymentStatus = paymentStatus;
+        this.failureReason = null;
+        touch();
+    }
+
+    public void fail(String reason) {
+        this.status = Status.PAYMENT_FAILED;
+        this.failureReason = reason;
+        touch();
+    }
+
+    public void expire() {
+        this.status = Status.EXPIRED;
+        this.failureReason = "Payment was not completed in time";
+        touch();
+    }
+
+    private void touch() {
+        this.updatedAt = Instant.now();
+    }
+
     public Long getId() { return id; }
     public String getReference() { return reference; }
     public Long getShowId() { return showId; }
@@ -70,5 +122,9 @@ public class Booking {
     public Status getStatus() { return status; }
     public int getSeatCount() { return seatCount; }
     public BigDecimal getTotalAmount() { return totalAmount; }
+    public UUID getPaymentId() { return paymentId; }
+    public String getPaymentStatus() { return paymentStatus; }
+    public String getFailureReason() { return failureReason; }
     public Instant getCreatedAt() { return createdAt; }
+    public Instant getUpdatedAt() { return updatedAt; }
 }

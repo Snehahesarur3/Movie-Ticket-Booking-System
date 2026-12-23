@@ -24,7 +24,7 @@ Content-Type: application/json
 POST {{base}}/api/bookings
 Content-Type: application/json
 
-{"showId": 1, "holderId": "{{holder}}", "seatIds": [1, 2], "customerName": "Test User", "customerEmail": "test@example.com"}
+{"showId": 1, "holderId": "{{holder}}", "seatIds": [1, 2], "customerName": "Test User", "customerEmail": "test@example.com", "paymentToken": "tok_success"}
 
 ### Look up a booking (use the reference from the response)
 GET {{base}}/api/bookings/MTXXXXXXXX

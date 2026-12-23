@@ -8,6 +8,8 @@ spring:
     url: jdbc:postgresql://localhost:35432/ticketing
     username: ticketing
     password: ticketing
+    hikari:
+      maximum-pool-size: 20   # default is 10; the seat rush has 200 buyers clicking at once
   jpa:
     hibernate:
       ddl-auto: none
@@ -23,6 +25,12 @@ app:
     max-seats-per-customer: 6
   shows:
     days-ahead: 3             # shows are created automatically for today + the next 2 days
+  payment:
+    # PayGate (the Payment-Gateway project). The "ShowTime Cinemas" merchant is created by its V3 migration.
+    gateway-url: ${PAYGATE_URL:http://localhost:8080}
+    api-key: ${PAYGATE_API_KEY:key_test_showtime_456}         # local test key only
+    webhook-secret: ${PAYGATE_WEBHOOK_SECRET:whsec_showtime_456}
+    pending-timeout-minutes: 10
 
 management:
   endpoints:

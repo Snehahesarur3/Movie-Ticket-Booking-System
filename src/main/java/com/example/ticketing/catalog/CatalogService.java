@@ -1,6 +1,7 @@
 package com.example.ticketing.catalog;
 
 import com.example.ticketing.booking.BookedSeatRepository;
+import com.example.ticketing.booking.Booking;
 import com.example.ticketing.catalog.CatalogDtos.MovieWithShows;
 import com.example.ticketing.catalog.CatalogDtos.RowView;
 import com.example.ticketing.catalog.CatalogDtos.SeatStatus;
@@ -17,11 +18,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -68,7 +68,9 @@ public class CatalogService {
     public ShowDetails showDetails(Long showId, String holderId) {
         Show show = shows.findWithDetails(showId).orElseThrow(() -> new NotFoundException("Show not found: " + showId));
         List<Seat> seatList = seats.findByScreenIdOrderByRowLabelAscSeatNumberAsc(show.getScreen().getId());
-        Set<Long> booked = new HashSet<>(bookedSeats.findSeatIdsByShowId(showId));
+        // Seats in booked_seats are either paid (sold) or waiting for payment (shown as "being booked")
+        Map<Long, Booking.Status> occupied = new HashMap<>();
+        bookedSeats.findOccupancy(showId).forEach(o -> occupied.put(o.getSeatId(), o.getStatus()));
         Map<Long, String> holders = holds.holders(showId, seatList.stream().map(Seat::getId).toList());
 
         Map<String, List<SeatView>> rows = new LinkedHashMap<>();
@@ -77,8 +79,9 @@ public class CatalogService {
         for (Seat seat : seatList) {
             String holder = holders.get(seat.getId());
             boolean mine = holderId != null && holderId.equals(holder);
-            SeatStatus status = booked.contains(seat.getId()) ? SeatStatus.BOOKED
-                    : holder != null ? SeatStatus.HELD
+            Booking.Status bookingStatus = occupied.get(seat.getId());
+            SeatStatus status = bookingStatus == Booking.Status.CONFIRMED ? SeatStatus.BOOKED
+                    : bookingStatus != null || holder != null ? SeatStatus.HELD
                     : SeatStatus.AVAILABLE;
             if (status == SeatStatus.AVAILABLE) {
                 available++;

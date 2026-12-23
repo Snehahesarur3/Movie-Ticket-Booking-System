@@ -17,7 +17,9 @@ import java.time.Instant;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** Selecting and unselecting seats: validation, the Redis hold, and the live update to other viewers. */
 @Service
@@ -29,6 +31,7 @@ public class SeatSelectionService {
     private final SeatHoldService holds;
     private final SeatEventPublisher events;
     private final int maxSeats;
+    private final Map<Long, List<Long>> screenSeatCache = new ConcurrentHashMap<>();
 
     public SeatSelectionService(ShowRepository shows, SeatRepository seats, BookedSeatRepository bookedSeats,
                                 SeatHoldService holds, SeatEventPublisher events,
@@ -68,6 +71,19 @@ public class SeatSelectionService {
             throw new SeatUnavailableException("Sorry, someone else just picked that seat", outcome.conflictingSeatId());
         }
 
+        // Close the race with checkout: a buyer releases their Redis hold only AFTER their booked_seats row
+        // is committed. If that happened between our first DB check and our Redis hold, re-reading the DB
+        // now is guaranteed to see the row, so we give the hold back instead of letting a sold seat be held.
+        Set<Long> bookedNow = new HashSet<>(bookedSeats.findSeatIdsByShowId(showId));
+        Long soldMeanwhile = seatIds.stream().filter(bookedNow::contains).findFirst().orElse(null);
+        if (soldMeanwhile != null) {
+            holds.release(showId, holderId, seatIds);
+            if (alreadyMine == 0) {
+                holds.endSession(showId, holderId);
+            }
+            throw new SeatUnavailableException("Sorry, that seat has just been booked", soldMeanwhile);
+        }
+
         String tag = SeatHoldService.tagOf(holderId);
         events.publish(showId, Type.HELD, seatIds, tag);
         return new HoldResult(seatIds, outcome.expiresAt(), tag);
@@ -93,9 +109,11 @@ public class SeatSelectionService {
         return show;
     }
 
+    /** A screen's seat layout never changes while the app runs, so load it once per screen instead of on every click. */
     private List<Long> screenSeatIds(Show show) {
-        return seats.findByScreenIdOrderByRowLabelAscSeatNumberAsc(show.getScreen().getId())
-                .stream().map(Seat::getId).toList();
+        return screenSeatCache.computeIfAbsent(show.getScreen().getId(),
+                screenId -> seats.findByScreenIdOrderByRowLabelAscSeatNumberAsc(screenId)
+                        .stream().map(Seat::getId).toList());
     }
 
     public record HoldResult(List<Long> seatIds, Instant expiresAt, String holderTag) {

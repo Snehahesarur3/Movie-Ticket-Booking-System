@@ -11,12 +11,41 @@ services:
       - "35432:5432"
     volumes:
       - ticketing-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ticketing -d ticketing"]
+      interval: 5s
+      retries: 10
 
   redis:
     image: redis:7-alpine
     container_name: ticketing-redis
     ports:
       - "6390:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+
+  # Optional: run the app itself in Docker too ->  docker compose --profile app up -d --build
+  # (Stop "mvn spring-boot:run" first; both use port 8085.)
+  app:
+    build: .
+    container_name: ticketing-app
+    profiles: ["app"]
+    ports:
+      - "8085:8085"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/ticketing
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: "6379"
+      PAYGATE_URL: http://host.docker.internal:8080      # PayGate running on your PC
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
 
 volumes:
   ticketing-pgdata:
